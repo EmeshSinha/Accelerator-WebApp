@@ -58,6 +58,85 @@
       line-height: 1.5;
       margin: 26px auto 0;
     }
+    .prompt-form { max-width: 780px; margin: 32px auto 0; text-align: left; }
+    .prompt-label { display: block; margin-bottom: 10px; font-size: 17px; font-weight: 700; }
+    .prompt-frame {
+      padding: 2px;
+      background: linear-gradient(110deg, #70205f, #d6a5ca, #70205f);
+      background-size: 220% 100%;
+      border-radius: 17px;
+      box-shadow: 0 0 24px #70205f20;
+      animation: prompt-glow 7s ease-in-out infinite;
+    }
+    .prompt-controls {
+      display: flex;
+      align-items: stretch;
+      gap: 10px;
+      padding: 8px;
+      background: white;
+      border-radius: 15px;
+    }
+    .prompt-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 64px;
+      padding: 13px 15px;
+      border: 0;
+      outline: 0;
+      resize: vertical;
+      color: var(--ink);
+      background: transparent;
+      font: inherit;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .prompt-input::placeholder { color: #8490a0; }
+    .prompt-frame:focus-within { box-shadow: 0 0 0 3px #70205f30, 0 0 30px #70205f28; }
+    .prompt-submit {
+      align-self: stretch;
+      min-width: 132px;
+      padding: 0 18px;
+      border: 0;
+      border-radius: 11px;
+      color: white;
+      background: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .prompt-submit:hover { background: var(--accent-hover); }
+    .prompt-submit:focus-visible, .suggestion-chip:focus-visible, .route-choice:focus-visible {
+      outline: 3px solid #a85898;
+      outline-offset: 3px;
+    }
+    .suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin: 17px auto 0; }
+    .suggestion-chip {
+      padding: 9px 13px;
+      border: 1px solid #e1d1df;
+      border-radius: 999px;
+      color: var(--ink);
+      background: #ffffffc9;
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .suggestion-chip:hover { background: var(--accent-soft); border-color: #c9a9c2; }
+    .routing-status { min-height: 24px; margin-top: 15px; color: var(--muted); font-size: 14px; text-align: center; }
+    .route-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 10px; }
+    .route-choice {
+      padding: 9px 13px;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      color: var(--accent);
+      background: white;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .route-choice:hover { background: var(--accent-soft); }
+    @keyframes prompt-glow { 50% { background-position: 100% 0; } }
     .section { margin: 0 0 16px; }
     .section h2 { margin: 0; font-size: clamp(28px, 2.4vw, 38px); line-height: 1.2; }
     .section p { color: var(--muted); font-size: 13px; }
@@ -106,6 +185,17 @@
       .section { display: block; }
       .card { min-height: 250px; }
     }
+    @media (max-width: 560px) {
+      .shell { padding: 20px 18px 30px; }
+      .brand { gap: 10px; font-size: 16px; }
+      .brand-logo { width: 100px; }
+      .prompt-controls { flex-direction: column; }
+      .prompt-input { min-height: 82px; }
+      .prompt-submit { min-height: 48px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+    }
   </style>
 </head>
 <body>
@@ -122,7 +212,24 @@
       <section class="hero">
         <div class="eyebrow">YOUR ANALYTICS TOOLKIT</div>
         <h1>Accelerators.<br>One starting point.</h1>
-        <p>Pick a tool to get started. Each accelerator opens in its own workspace, ready for its specific analytics task.</p>
+        <form class="prompt-form" id="agent-prompt-form">
+          <label class="prompt-label" for="agent-prompt">What do you want to do today?</label>
+          <div class="prompt-frame">
+            <div class="prompt-controls">
+              <textarea class="prompt-input" id="agent-prompt" name="request" rows="2" placeholder="Describe your analytics task..." required></textarea>
+              <button class="prompt-submit" type="submit">Find an agent <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <div class="suggestions" aria-label="Example requests">
+            <button class="suggestion-chip" type="button">Convert Tableau calculated fields to DAX</button>
+            <button class="suggestion-chip" type="button">Check if my report works with a target semantic model</button>
+            <button class="suggestion-chip" type="button">Extract metadata from a PBIX file</button>
+            <button class="suggestion-chip" type="button">Compare source and destination reports</button>
+            <button class="suggestion-chip" type="button">Turn a BRD into an implementation playbook</button>
+          </div>
+          <div class="routing-status" id="routing-status" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="route-choices" id="route-choices" aria-label="Suggested agents"></div>
+        </form>
       </section>
       <div class="section">
         <h2>Available accelerators</h2>
@@ -134,47 +241,102 @@
           <div class="tag">POWER BI · PLANNING</div>
           <h2>Playbook Generator</h2>
           <p>Turn business requirements or a BRD into a structured implementation playbook with model, KPI, and report proposals.</p>
-          <a class="launch" href="https://analytics-playbook-generator.onrender.com" data-local-url="http://127.0.0.1:8001" target="_blank" rel="noopener">Open generator <span>↗</span></a>
+          <a class="launch" id="agent-playbook" href="https://analytics-playbook-generator.onrender.com" data-local-url="http://127.0.0.1:8001" target="_blank" rel="noopener">Open generator <span>↗</span></a>
         </article>
         <article class="card">
           <div class="icon">🔁</div>
           <div class="tag">TABLEAU → POWER BI</div>
           <h2>Logic Convertor</h2>
           <p>Translate Tableau calculated fields into DAX, one expression at a time or in bulk from Excel or CSV.</p>
-          <a class="launch" href="https://analytics-tableau-converter.onrender.com" data-local-url="http://127.0.0.1:8002" target="_blank" rel="noopener">Open converter <span>↗</span></a>
+          <a class="launch" id="agent-dax" href="https://analytics-tableau-converter.onrender.com" data-local-url="http://127.0.0.1:8002" target="_blank" rel="noopener">Open converter <span>↗</span></a>
         </article>
         <article class="card">
           <div class="icon">📊</div>
           <div class="tag">POWER BI · QUALITY</div>
           <h2>Report Validator</h2>
           <p>Compare source and destination PBIX or PBIP reports, inspect model differences, and optionally compare exported visuals.</p>
-          <a class="launch" href="https://analytics-powerbi-validator.onrender.com" data-local-url="http://127.0.0.1:8501" target="_blank" rel="noopener">Open validator <span>↗</span></a>
+          <a class="launch" id="agent-validator" href="https://analytics-powerbi-validator.onrender.com" data-local-url="http://127.0.0.1:8501" target="_blank" rel="noopener">Open validator <span>↗</span></a>
         </article>
         <article class="card">
           <div class="icon">🧾</div>
           <div class="tag">POWER BI · METADATA</div>
           <h2>Metadata Extractor</h2>
           <p>Upload a PBIX or PBIT file and export available report and semantic-model metadata to Excel.</p>
-          <a class="launch" href="https://analytics-powerbi-metadata-extractor.onrender.com" target="_blank" rel="noopener">Open extractor <span>↗</span></a>
+          <a class="launch" id="agent-metadata" href="https://analytics-powerbi-metadata-extractor.onrender.com" target="_blank" rel="noopener">Open extractor <span>↗</span></a>
         </article>
         <article class="card">
           <div class="icon">🧩</div>
           <div class="tag">POWER BI · COMPATIBILITY</div>
           <h2>Semantic Model Compatibility Checker</h2>
           <p>Check whether a Power BI report can work with a target semantic model and identify missing fields or visual impacts.</p>
-          <a class="launch" href="https://analytics-powerbi-compatibility-checker.onrender.com" data-local-url="http://127.0.0.1:8003" target="_blank" rel="noopener">Open checker <span>↗</span></a>
+          <a class="launch" id="agent-compatibility" href="https://analytics-powerbi-compatibility-checker.onrender.com" data-local-url="http://127.0.0.1:8003" target="_blank" rel="noopener">Open checker <span>↗</span></a>
         </article>
       </section>
     </main>
     <footer>Xebia · Analytics Accelerator Hub</footer>
   </div>
-  <script>
+  <script type="module">
+    import { rankAgents } from "./agent-router.js";
+
+    const form = document.getElementById("agent-prompt-form");
+    const prompt = document.getElementById("agent-prompt");
+    const status = document.getElementById("routing-status");
+    const choices = document.getElementById("route-choices");
+    const agentLinks = {
+      playbook: document.getElementById("agent-playbook"),
+      dax: document.getElementById("agent-dax"),
+      validator: document.getElementById("agent-validator"),
+      metadata: document.getElementById("agent-metadata"),
+      compatibility: document.getElementById("agent-compatibility")
+    };
+
     if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
       document.getElementById("workspace-label").textContent = "Local workspace";
       document.querySelectorAll("[data-local-url]").forEach((link) => {
         link.href = link.dataset.localUrl;
       });
     }
+
+    document.querySelectorAll(".suggestion-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        prompt.value = chip.textContent.trim();
+        choices.replaceChildren();
+        status.textContent = "";
+        prompt.focus();
+      });
+    });
+
+    function openAgent(agent) {
+      const link = agentLinks[agent.id];
+      if (!link) {
+        status.textContent = "That agent is currently unavailable. Please use the agent cards below.";
+        return;
+      }
+      status.textContent = `Routing to ${agent.name}...`;
+      choices.replaceChildren();
+      window.setTimeout(() => window.location.assign(link.href), 650);
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const ranked = rankAgents(prompt.value);
+      choices.replaceChildren();
+
+      if (ranked.confident) {
+        openAgent(ranked.matches[0]);
+        return;
+      }
+
+      status.textContent = "I’m not sure which agent fits best. Choose one of these:";
+      ranked.matches.slice(0, 2).forEach((agent) => {
+        const button = document.createElement("button");
+        button.className = "route-choice";
+        button.type = "button";
+        button.textContent = agent.name;
+        button.addEventListener("click", () => openAgent(agent));
+        choices.append(button);
+      });
+    });
   </script>
 </body>
 </html>
